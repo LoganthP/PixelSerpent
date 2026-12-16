@@ -128,16 +128,36 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
-      - name: Generate GitHub contribution snake
-        uses: Platane/snk@v3
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
         with:
-          github_user_name: ${{ github.repository_owner }}
-          outputs: |
-            dist/github-contribution-grid-snake.svg
-            dist/github-contribution-grid-snake-dark.svg?palette=github-dark
+          bun-version: 1.3.12
+
+      - name: Check out snake generator
+        uses: actions/checkout@v4
+        with:
+          repository: Platane/snk
+          ref: d8f6715049803e982ee5ff501b6b9b7d5deeb09b
+          path: .snk
+
+      - name: Build snake generator
+        working-directory: .snk
+        run: |
+          bun install --frozen-lockfile
+          bun run build:lib
+
+      - name: Generate GitHub contribution snake
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bun .snk/packages/generate-snake-animation/dist/cli.js \
+            --github_user="${{ github.repository_owner }}" \
+            --output=dist/github-contribution-grid-snake.svg \
+            --output='dist/github-contribution-grid-snake-dark.svg?palette=github-dark'
 
       - name: Push snake to output branch
         uses: peaceiris/actions-gh-pages@v4
